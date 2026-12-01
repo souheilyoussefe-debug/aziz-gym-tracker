@@ -688,8 +688,16 @@ document.getElementById("finish-session").addEventListener("click", () => {
   const day = state.program[activeSessionDayIndex];
   if (!day) return;
 
+  // Only count the exercises that are checked
+  const done = [...document.querySelectorAll("#session-exercises input:checked")]
+    .map(c => day.exercises[c.dataset.index]);
+  if (!done.length) {
+    showToast("Check at least one exercise first.");
+    return;
+  }
+
   let sessionVolume = 0;
-  day.exercises.forEach(ex => {
+  done.forEach(ex => {
     const avgReps = parseInt(ex.reps) || 10;
     sessionVolume += (ex.sets * avgReps * ex.weight);
   });
@@ -697,14 +705,18 @@ document.getElementById("finish-session").addEventListener("click", () => {
   const todayStr = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const todayDateKey = new Date().toDateString();
   if (state.lastWorkoutDate !== todayDateKey) {
-    state.streak += 1;
+    // Streak restarts after more than 3 days without training
+    const gap = state.lastWorkoutDate
+      ? Math.round((new Date(todayDateKey) - new Date(state.lastWorkoutDate)) / 86400000)
+      : Infinity;
+    state.streak = gap <= 3 ? state.streak + 1 : 1;
     state.lastWorkoutDate = todayDateKey;
   }
 
   state.history.unshift({
     date: todayStr,
     title: `${day.day}: ${day.title}`,
-    completedExercises: day.exercises.length,
+    completedExercises: done.length,
     volume: sessionVolume
   });
 
