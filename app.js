@@ -497,6 +497,7 @@ function renderProgram() {
               <small>${ex.sets} sets × ${ex.reps} reps • ${ex.weight} kg</small>
             </div>
             <button type="button" class="info-btn" onclick="openExerciseGuide(${dayIndex}, ${exIndex})">Guide</button>
+            <button type="button" class="info-btn" onclick="openExerciseEditor(${dayIndex}, ${exIndex})">Edit</button>
             <button type="button" class="delete-ex" onclick="deleteExercise(${dayIndex}, ${exIndex})">×</button>
           </div>
         `).join("")}
@@ -526,6 +527,7 @@ function renderHistory() {
 
 // --- PROGRAM & EXERCISE MANAGEMENT ---
 let currentDayIndexForEdit = null;
+let currentExIndexForEdit = null; // null = adding a new exercise
 let activeSessionDayIndex = 0;
 let timerSeconds = 90;
 let timerInterval = null;
@@ -566,6 +568,8 @@ window.deleteExercise = function(dayIndex, exIndex) {
 
 window.openEditModal = function(dayIndex) {
   currentDayIndexForEdit = dayIndex;
+  currentExIndexForEdit = null;
+  document.getElementById("edit-title").textContent = "Add an Exercise";
   document.getElementById("exercise-preset").value = "";
   document.getElementById("exercise-name").value = "";
   document.getElementById("exercise-sets").value = "3";
@@ -575,6 +579,17 @@ window.openEditModal = function(dayIndex) {
   document.getElementById("exercise-image").value = "";
   document.getElementById("exercise-video").value = "";
   document.getElementById("edit-modal").classList.add("show");
+};
+
+window.openExerciseEditor = function(dayIndex, exIndex) {
+  openEditModal(dayIndex);
+  currentExIndexForEdit = exIndex;
+  const ex = state.program[dayIndex].exercises[exIndex];
+  document.getElementById("edit-title").textContent = "Edit Exercise";
+  const fields = ["name", "sets", "reps", "weight", "purpose", "image", "video"];
+  fields.forEach(f => {
+    document.getElementById(`exercise-${f}`).value = ex[f] ?? "";
+  });
 };
 
 document.getElementById("save-exercise").addEventListener("click", () => {
@@ -594,7 +609,7 @@ document.getElementById("save-exercise").addEventListener("click", () => {
   }
 
   const preset = exerciseLibrary[name] || {};
-  state.program[currentDayIndexForEdit].exercises.push({
+  const exercise = {
     name,
     sets,
     reps,
@@ -602,12 +617,20 @@ document.getElementById("save-exercise").addEventListener("click", () => {
     purpose: purpose || preset.purpose || "Builds overall muscular strength and stability.",
     image: image || preset.image || "",
     video: video || preset.video || ""
-  });
+  };
+
+  const list = state.program[currentDayIndexForEdit].exercises;
+  const isEdit = currentExIndexForEdit !== null;
+  if (isEdit) {
+    list[currentExIndexForEdit] = { ...list[currentExIndexForEdit], ...exercise };
+  } else {
+    list.push(exercise);
+  }
 
   saveState();
   renderAll();
   document.getElementById("edit-modal").classList.remove("show");
-  showToast("Exercise added!");
+  showToast(isEdit ? "Exercise updated!" : "Exercise added!");
 });
 
 document.querySelectorAll("[data-close]").forEach(btn => {
