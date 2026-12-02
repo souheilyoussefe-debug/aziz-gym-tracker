@@ -628,6 +628,20 @@ let timerInterval = null;
 let restDuration = 90; // chosen rest length, kept when the timer is reset
 let audioCtx = null;
 
+document.getElementById("clear-history").addEventListener("click", () => {
+  if (state.history.length === 0) {
+    showToast("History is already empty.");
+    return;
+  }
+  if (!confirm("Delete all workout history? This cannot be undone.")) return;
+  state.history = [];
+  state.streak = 0;
+  state.lastWorkoutDate = null;
+  saveState();
+  renderAll();
+  showToast("History deleted.");
+});
+
 document.getElementById("add-day").addEventListener("click", () => {
   const dayCode = prompt("Day of the week (ex: MON, TUE, THU...):", "SAT");
   if (!dayCode) return;
