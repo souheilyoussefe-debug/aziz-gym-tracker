@@ -526,30 +526,58 @@ function renderHistory() {
   `).join("");
 }
 
-// --- PROGRESS CHART (History view) ---
+// --- PROGRESS CHART (History view): sessions per week ---
+function weekStart(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // weeks start on Monday
+  return d;
+}
+
 function renderProgressChart() {
   const container = document.getElementById("progress-chart");
   if (!container) return;
-  const sessions = state.history.slice(0, 10).reverse(); // last 10, oldest first
-  if (sessions.length < 2) {
-    container.innerHTML = `<div class="empty-state">Finish 2 workouts to see your progress chart.</div>`;
+
+  const thisMonday = weekStart(Date.now());
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const d = new Date(thisMonday);
+    d.setDate(d.getDate() - i * 7);
+    weeks.push({
+      start: d.getTime(),
+      label: `${d.getMonth() + 1}/${d.getDate()}`,
+      count: 0
+    });
+  }
+
+  // Older sessions have no timestamp, so they are not counted
+  const dated = state.history.filter(s => s.timestamp);
+  if (dated.length === 0) {
+    container.innerHTML = `<div class="empty-state">Your weekly sessions will appear here after your next workout.</div>`;
     return;
   }
-  const max = Math.max(...sessions.map(s => s.volume), 1);
-  const w = 320, h = 160, pad = 24, gap = 8;
-  const barW = (w - pad * 2 - gap * (sessions.length - 1)) / sessions.length;
-  const bars = sessions.map((s, i) => {
-    const bh = Math.max(2, (s.volume / max) * (h - pad * 2));
+  dated.forEach(s => {
+    const week = weeks.find(w => w.start === weekStart(s.timestamp).getTime());
+    if (week) week.count++;
+  });
+
+  const max = Math.max(...weeks.map(w => w.count), 1);
+  const w = 320, h = 160, pad = 24, gap = 6;
+  const barW = (w - pad * 2 - gap * (weeks.length - 1)) / weeks.length;
+  const bars = weeks.map((wk, i) => {
+    const bh = wk.count ? Math.max(4, (wk.count / max) * (h - pad * 2 - 14)) : 0;
     const x = pad + i * (barW + gap);
     const y = h - pad - bh;
-    return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" style="fill:var(--accent)"><title>${s.date}: ${s.volume} kg</title></rect>
-      <text x="${x + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="9" style="fill:#888">${i + 1}</text>`;
+    return `${wk.count ? `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" style="fill:var(--accent)"></rect>` : ""}
+      <text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="10" style="fill:#ccc">${wk.count}</text>
+      <text x="${x + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="8" style="fill:#888">${wk.label}</text>`;
   }).join("");
+
   container.innerHTML = `
     <span class="eyebrow">PROGRESS</span>
-    <h3>Volume per workout</h3>
-    <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Volume per workout">${bars}</svg>
-    <small class="muted">Last ${sessions.length} workouts, oldest to newest. Highest: ${max.toLocaleString("en-US")} kg</small>`;
+    <h3>Sessions per week</h3>
+    <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Sessions per week">${bars}</svg>
+    <small class="muted">Last 8 weeks, starting Monday. Your current week is the last bar.</small>`;
 }
 
 // --- PROGRAM & EXERCISE MANAGEMENT ---
@@ -831,7 +859,8 @@ document.getElementById("finish-session").addEventListener("click", () => {
     date: todayStr,
     title: `${day.day}: ${day.title}`,
     completedExercises: done.length,
-    volume: sessionVolume
+    volume: sessionVolume,
+    timestamp: Date.now()
   });
 
   saveState();
