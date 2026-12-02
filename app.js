@@ -180,8 +180,43 @@ function loadUserState() {
   };
 }
 
+// --- CLOUD SYNC (Google Sheet) ---
+let syncTimer = null;
+
+function syncToCloud() {
+  const hash = localStorage.getItem("forge_auth_hash");
+  if (!currentUser || !hash) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "save", email: currentUser.email, passwordHash: hash, state: JSON.stringify(state) })
+    }).catch(() => { /* offline: data stays on this phone */ });
+  }, 800);
+}
+
+async function loadFromCloud() {
+  const hash = localStorage.getItem("forge_auth_hash");
+  if (!currentUser || !hash) return;
+  try {
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "load", email: currentUser.email, passwordHash: hash })
+    });
+    const result = await response.json();
+    if (result.status === "success" && result.state) {
+      state = JSON.parse(result.state);
+      localStorage.setItem(getUserStorageKey(), JSON.stringify(state));
+      renderAll();
+    } else {
+      syncToCloud(); // first time: send this phone's data to the sheet
+    }
+  } catch (err) { /* offline: keep local data */ }
+}
+
 function saveState() {
   localStorage.setItem(getUserStorageKey(), JSON.stringify(state));
+  syncToCloud();
 }
 
 function showToast(message) {
@@ -210,6 +245,7 @@ function updateAuthUI() {
     document.getElementById("user-avatar").textContent = currentUser.name.charAt(0).toUpperCase();
     loadUserState();
     renderAll();
+    loadFromCloud();
   } else {
     authScreen.style.display = "flex";
     appShell.style.display = "none";
@@ -256,6 +292,7 @@ signupForm.addEventListener("submit", async (e) => {
     if (result.status === "success") {
       currentUser = { name: result.name, email: result.email };
       localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+      localStorage.setItem("forge_auth_hash", passwordHash);
       updateAuthUI();
       showToast(`Welcome to FORGE, ${result.name}!`);
     } else {
@@ -292,6 +329,7 @@ loginForm.addEventListener("submit", async (e) => {
     if (result.status === "success") {
       currentUser = { name: result.name, email: result.email };
       localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+      localStorage.setItem("forge_auth_hash", passwordHash);
       updateAuthUI();
       showToast(`Welcome back, ${result.name}!`);
     } else {
@@ -308,6 +346,7 @@ loginForm.addEventListener("submit", async (e) => {
 // Handle Logout
 document.getElementById("logout-btn").addEventListener("click", () => {
   localStorage.removeItem("forge_current_user");
+  localStorage.removeItem("forge_auth_hash");
   currentUser = null;
   updateAuthUI();
   showToast("Logged out safely.");
