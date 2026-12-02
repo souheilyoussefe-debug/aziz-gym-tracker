@@ -275,3 +275,17 @@ select option { background: #25282e; color: var(--text); }
   .modal { padding: 18px; width: 100%; max-height: 95vh; }
   .auth-card { padding: 24px 18px; }
 }
+
+/* Inactivity reminder */
+.reminder-box { background: rgba(255,94,82,.12); border: 1px solid var(--red); color: var(--text); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; font-size: 14px; }
+
+/* Light theme */
+body.light-theme {
+  --bg: #f4f4f1; --panel: #ffffff; --panel2: #eeefea; --line: #d9dbd4;
+  --text: #15171a; --muted: #5f636b; --accent: #9ccc10; --accent-dark: #86b000; --red: #d93a2e;
+}
+body.light-theme .hero { background: linear-gradient(110deg,#e9f2d8,#f2f5ea 58%,#dfe9c9); border-color: #cfdcb0; }
+body.light-theme .hero-number, body.light-theme .pill, body.light-theme .hero-caption b { color: #5b7a00; }
+body.light-theme .nav-link.active, body.light-theme .nav-link:hover { background: #e4e7de; color: #3d5600; }
+body.light-theme .avatar { background: #e4e7de; color: #3d5600; }
+body.light-theme .side-note { color: #9a9ea6; }
