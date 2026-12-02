@@ -472,7 +472,31 @@ document.querySelectorAll("[data-close-guide]").forEach(btn => {
 });
 
 // --- RENDERING UI ---
+// --- INACTIVITY REMINDER (dashboard) ---
+function renderReminder() {
+  const box = document.getElementById("inactivity-reminder");
+  if (!box) return;
+  let days = 0;
+  if (state.history.length > 0 && state.lastWorkoutDate) {
+    days = Math.round((new Date(new Date().toDateString()) - new Date(state.lastWorkoutDate)) / 86400000);
+  }
+  if (days >= 3) {
+    box.style.display = "block";
+    box.textContent = `You haven't trained for ${days} days. Time to get back to it!`;
+  } else {
+    box.style.display = "none";
+  }
+}
+
+// --- THEME (dark / light, saved on this device) ---
+function applyTheme(theme) {
+  document.body.classList.toggle("light-theme", theme === "light");
+  const btn = document.getElementById("theme-toggle");
+  if (btn) btn.textContent = theme === "light" ? "Dark mode" : "Light mode";
+}
+
 function renderAll() {
+  renderReminder();
   renderStats();
   renderWeekPreview();
   renderProgram();
@@ -627,6 +651,14 @@ let timerSeconds = 90;
 let timerInterval = null;
 let restDuration = 90; // chosen rest length, kept when the timer is reset
 let audioCtx = null;
+
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = document.body.classList.contains("light-theme") ? "dark" : "light";
+  try { localStorage.setItem("forge_theme", next); } catch (e) { /* private mode */ }
+  applyTheme(next);
+});
+
+applyTheme((() => { try { return localStorage.getItem("forge_theme"); } catch (e) { return null; } })());
 
 document.getElementById("clear-history").addEventListener("click", () => {
   if (state.history.length === 0) {
