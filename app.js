@@ -578,15 +578,27 @@ function renderHistory() {
     container.innerHTML = `<div class="empty-state">No workouts recorded yet. Start your first workout!</div>`;
     return;
   }
-  container.innerHTML = state.history.map(item => `
+  container.innerHTML = state.history.map((item, index) => `
     <div class="history-entry">
       <div class="history-date">${item.date}</div>
       <div>
         <strong>${item.title}</strong>
         <small>${item.completedExercises} exercise(s) • Volume: ${item.volume} kg</small>
       </div>
+      <button type="button" class="outline-btn history-del" data-index="${index}" title="Delete this workout">×</button>
     </div>
   `).join("");
+
+  container.querySelectorAll(".history-del").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const index = Number(btn.dataset.index);
+      if (!confirm("Delete this workout?")) return;
+      state.history.splice(index, 1);
+      saveState();
+      renderAll();
+      showToast("Workout deleted.");
+    });
+  });
 }
 
 // --- PROGRESS CHART (History view): sessions per week ---
