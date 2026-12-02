@@ -438,6 +438,7 @@ function renderAll() {
   renderWeekPreview();
   renderProgram();
   renderHistory();
+  renderProgressChart();
 }
 
 function renderStats() {
@@ -523,6 +524,32 @@ function renderHistory() {
       </div>
     </div>
   `).join("");
+}
+
+// --- PROGRESS CHART (History view) ---
+function renderProgressChart() {
+  const container = document.getElementById("progress-chart");
+  if (!container) return;
+  const sessions = state.history.slice(0, 10).reverse(); // last 10, oldest first
+  if (sessions.length < 2) {
+    container.innerHTML = `<div class="empty-state">Finish 2 workouts to see your progress chart.</div>`;
+    return;
+  }
+  const max = Math.max(...sessions.map(s => s.volume), 1);
+  const w = 320, h = 160, pad = 24, gap = 8;
+  const barW = (w - pad * 2 - gap * (sessions.length - 1)) / sessions.length;
+  const bars = sessions.map((s, i) => {
+    const bh = Math.max(2, (s.volume / max) * (h - pad * 2));
+    const x = pad + i * (barW + gap);
+    const y = h - pad - bh;
+    return `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" style="fill:var(--accent)"><title>${s.date}: ${s.volume} kg</title></rect>
+      <text x="${x + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="9" style="fill:#888">${i + 1}</text>`;
+  }).join("");
+  container.innerHTML = `
+    <span class="eyebrow">PROGRESS</span>
+    <h3>Volume per workout</h3>
+    <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Volume per workout">${bars}</svg>
+    <small class="muted">Last ${sessions.length} workouts, oldest to newest. Highest: ${max.toLocaleString("en-US")} kg</small>`;
 }
 
 // --- PROGRAM & EXERCISE MANAGEMENT ---
