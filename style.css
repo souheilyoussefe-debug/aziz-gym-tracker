@@ -289,3 +289,7 @@ body.light-theme .hero-number, body.light-theme .pill, body.light-theme .hero-ca
 body.light-theme .nav-link.active, body.light-theme .nav-link:hover { background: #e4e7de; color: #3d5600; }
 body.light-theme .avatar { background: #e4e7de; color: #3d5600; }
 body.light-theme .side-note { color: #9a9ea6; }
+
+/* Delete one workout from history */
+.history-entry { position: relative; }
+.history-del { padding: 4px 10px; font-size: 16px; line-height: 1; margin-left: auto; }
