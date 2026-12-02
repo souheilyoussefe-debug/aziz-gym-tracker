@@ -531,6 +531,8 @@ let currentExIndexForEdit = null; // null = adding a new exercise
 let activeSessionDayIndex = 0;
 let timerSeconds = 90;
 let timerInterval = null;
+let restDuration = 90; // chosen rest length, kept when the timer is reset
+let audioCtx = null;
 
 document.getElementById("add-day").addEventListener("click", () => {
   const dayCode = prompt("Day of the week (ex: MON, TUE, THU...):", "SAT");
@@ -705,8 +707,34 @@ function updateTimerDisplay() {
   document.getElementById("timer-display").textContent = `${mins}:${secs}`;
 }
 
+// Plays a short beep and a vibration when the rest ends
+function playRestEndSignal() {
+  try {
+    if (audioCtx) {
+      [0, 0.35, 0.7].forEach(delay => {
+        const t0 = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.3, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.25);
+      });
+    }
+  } catch (e) { /* sound is optional */ }
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+}
+
 function startTimer() {
   if (timerInterval) return;
+  // Create the audio context from a user tap, so phones allow sound later
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx && !audioCtx) audioCtx = new Ctx();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) { /* sound is optional */ }
   document.getElementById("timer-toggle").textContent = "Pause";
   timerInterval = setInterval(() => {
     if (timerSeconds > 0) {
@@ -714,6 +742,7 @@ function startTimer() {
       updateTimerDisplay();
     } else {
       stopTimer();
+      playRestEndSignal();
       showToast("Rest time is up! Get back to work!");
     }
   }, 1000);
@@ -727,12 +756,19 @@ function stopTimer() {
 
 function resetTimer() {
   stopTimer();
-  timerSeconds = 90;
+  timerSeconds = restDuration;
   updateTimerDisplay();
 }
 
 document.getElementById("timer-toggle").addEventListener("click", () => timerInterval ? stopTimer() : startTimer());
-document.getElementById("timer-minus").addEventListener("click", () => { timerSeconds = Math.max(0, timerSeconds - 30); updateTimerDisplay(); });
+// Change the rest length (30 s to 5 min); the countdown follows it when stopped
+function adjustRest(delta) {
+  restDuration = Math.min(300, Math.max(30, restDuration + delta));
+  if (!timerInterval) timerSeconds = restDuration;
+  updateTimerDisplay();
+}
+document.getElementById("timer-minus").addEventListener("click", () => adjustRest(-30));
+document.getElementById("timer-plus").addEventListener("click", () => adjustRest(30));
 document.getElementById("timer-reset").addEventListener("click", resetTimer);
 
 document.getElementById("finish-session").addEventListener("click", () => {
