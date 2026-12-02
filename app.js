@@ -641,8 +641,36 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 });
 
 // --- WORKOUT SESSION & TIMER ---
-document.getElementById("hero-start").addEventListener("click", () => openSessionModal(0));
-document.getElementById("start-workout").addEventListener("click", () => openSessionModal(0));
+// --- DAY CHOOSER (New Workout) ---
+window.openDayChooser = function() {
+  if (state.program.length === 0) {
+    showToast("Add a day to your program first.");
+    switchView("workout");
+    return;
+  }
+  if (state.program.length === 1) {
+    openSessionModal(0);
+    return;
+  }
+  const container = document.getElementById("day-choices");
+  container.innerHTML = "";
+  state.program.forEach((day, index) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "outline-btn full-btn";
+    btn.style.marginBottom = "10px";
+    btn.textContent = `${day.day} — ${day.title} (${day.exercises.length} exercises)`;
+    btn.addEventListener("click", () => {
+      document.getElementById("day-modal").classList.remove("show");
+      openSessionModal(index);
+    });
+    container.appendChild(btn);
+  });
+  document.getElementById("day-modal").classList.add("show");
+};
+
+document.getElementById("hero-start").addEventListener("click", openDayChooser);
+document.getElementById("start-workout").addEventListener("click", openDayChooser);
 
 window.openSessionModal = function(dayIndex) {
   activeSessionDayIndex = dayIndex;
