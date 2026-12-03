@@ -57,7 +57,10 @@
   <!-- MAIN APPLICATION SHELL -->
   <div class="app-shell" id="app-shell" style="display: none;">
     <aside class="sidebar">
-      <a class="brand" href="#"><span class="brand-mark">F</span><span>FORGE<span class="brand-sub">TRAINING CLUB</span></span></a>
+      <div class="sidebar-top-row">
+        <a class="brand" href="#"><span class="brand-mark">F</span><span>FORGE<span class="brand-sub">TRAINING CLUB</span></span></a>
+        <button class="outline-btn mobile-theme-btn" id="theme-toggle-mobile" title="Switch Theme">☀️</button>
+      </div>
       <div class="side-label">MENU</div>
       <nav>
         <button class="nav-link active" data-view="dashboard"><span>▦</span> Dashboard</button>
@@ -72,7 +75,9 @@
             <small id="user-display-email">Personal Mode</small>
           </div>
         </div>
-        <button class="outline-btn full-btn" id="logout-btn" style="margin-top: 14px; padding: 8px;">Log Out</button>
+        <!-- MOVED THEME BUTTON HERE -->
+        <button class="outline-btn full-btn" id="theme-toggle" style="margin-top: 14px; padding: 8px;">Light mode</button>
+        <button class="outline-btn full-btn" id="logout-btn" style="margin-top: 8px; padding: 8px;">Log Out</button>
         <p class="side-note">YOUR GOALS. YOUR PACE.</p>
       </div>
     </aside>
@@ -80,7 +85,6 @@
     <main class="main">
       <header class="topbar">
         <div><div class="eyebrow" id="today-label">YOUR FITNESS SPACE</div><h1 id="page-title">Dashboard</h1></div>
-        <button class="outline-btn" id="theme-toggle">Light mode</button>
         <button class="primary-btn" id="start-workout">＋ New Workout</button>
       </header>
 
@@ -108,8 +112,8 @@
       </section>
 
       <section class="view" id="history-view">
-        <div class="section-heading"><div><span class="eyebrow">YOUR EFFORTS</span><h3>Workout History</h3></div><button class="outline-btn" id="clear-history">Supprimer l'historique</button></div>
-        <section class="panel"><div id="progress-chart"></div></section>
+        <div class="section-heading"><div><span class="eyebrow">YOUR EFFORTS</span><h3>Workout History</h3></div><button class="outline-btn" id="clear-history">Clear History</button></div>
+        <section class="panel" style="margin-bottom: 14px;"><div id="progress-chart"></div></section>
         <div class="panel"><div id="history-list" class="history-list"></div></div>
       </section>
     </main>
@@ -127,7 +131,7 @@
     </div>
   </div>
 
-  <!-- ADD EXERCISE MODAL -->
+  <!-- ADD / EDIT EXERCISE MODAL -->
   <div class="modal-backdrop" id="edit-modal">
     <div class="modal">
       <button class="close-btn" data-close>×</button>
