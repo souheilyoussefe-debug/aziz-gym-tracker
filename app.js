@@ -191,7 +191,7 @@ function syncToCloud() {
     fetch(GOOGLE_SCRIPT_URL, {
       method: "POST",
       body: JSON.stringify({ action: "save", email: currentUser.email, passwordHash: hash, state: JSON.stringify(state) })
-    }).catch(() => { /* offline: data stays on this phone */ });
+    }).catch(() => {});
   }, 800);
 }
 
@@ -209,9 +209,9 @@ async function loadFromCloud() {
       localStorage.setItem(getUserStorageKey(), JSON.stringify(state));
       renderAll();
     } else {
-      syncToCloud(); // first time: send this phone's data to the sheet
+      syncToCloud();
     }
-  } catch (err) { /* offline: keep local data */ }
+  } catch (err) {}
 }
 
 function saveState() {
@@ -268,7 +268,6 @@ tabSignup.addEventListener("click", () => {
   authError.textContent = "";
 });
 
-// Handle Sign Up
 signupForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -306,7 +305,6 @@ signupForm.addEventListener("submit", async (e) => {
   }
 });
 
-// Handle Login
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -343,7 +341,6 @@ loginForm.addEventListener("submit", async (e) => {
   }
 });
 
-// Handle Logout
 document.getElementById("logout-btn").addEventListener("click", () => {
   localStorage.removeItem("forge_current_user");
   localStorage.removeItem("forge_auth_hash");
@@ -471,8 +468,7 @@ document.querySelectorAll("[data-close-guide]").forEach(btn => {
   btn.addEventListener("click", closeGuideModal);
 });
 
-// --- RENDERING UI ---
-// --- INACTIVITY REMINDER (dashboard) ---
+// --- INACTIVITY REMINDER ---
 function renderReminder() {
   const box = document.getElementById("inactivity-reminder");
   if (!box) return;
@@ -488,13 +484,34 @@ function renderReminder() {
   }
 }
 
-// --- THEME (dark / light, saved on this device) ---
+// --- THEME TOGGLE (Sidebar & Mobile Header) ---
 function applyTheme(theme) {
-  document.body.classList.toggle("light-theme", theme === "light");
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-theme", isLight);
+  
   const btn = document.getElementById("theme-toggle");
-  if (btn) btn.textContent = theme === "light" ? "Dark mode" : "Light mode";
+  if (btn) btn.textContent = isLight ? "Dark mode" : "Light mode";
+  
+  const mobileBtn = document.getElementById("theme-toggle-mobile");
+  if (mobileBtn) mobileBtn.textContent = isLight ? "🌙" : "☀️";
 }
 
+function toggleTheme() {
+  const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
+  localStorage.setItem("forge_theme", nextTheme);
+  applyTheme(nextTheme);
+}
+
+const themeToggleBtn = document.getElementById("theme-toggle");
+if (themeToggleBtn) themeToggleBtn.addEventListener("click", toggleTheme);
+
+const mobileThemeToggleBtn = document.getElementById("theme-toggle-mobile");
+if (mobileThemeToggleBtn) mobileThemeToggleBtn.addEventListener("click", toggleTheme);
+
+// Apply saved theme immediately
+applyTheme(localStorage.getItem("forge_theme") || "dark");
+
+// --- RENDERING UI ---
 function renderAll() {
   renderReminder();
   renderStats();
@@ -605,130 +622,95 @@ function renderHistory() {
 function weekStart(ts) {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // weeks start on Monday
-  return d;
+  const diff = d.getDate() - d.getDay() + (d.getDay() === 0 ? -6 : 1);
+  return new Date(d.setDate(diff)).getTime();
 }
 
 function renderProgressChart() {
   const container = document.getElementById("progress-chart");
   if (!container) return;
 
-  const thisMonday = weekStart(Date.now());
   const weeks = [];
+  const now = new Date();
   for (let i = 7; i >= 0; i--) {
-    const d = new Date(thisMonday);
-    d.setDate(d.getDate() - i * 7);
-    weeks.push({
-      start: d.getTime(),
-      label: `${d.getMonth() + 1}/${d.getDate()}`,
-      count: 0
-    });
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i * 7);
+    const ws = weekStart(d.getTime());
+    const dateObj = new Date(ws);
+    const label = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+    weeks.push({ start: ws, label, count: 0 });
   }
 
-  // Older sessions have no timestamp, so they are not counted
-  const dated = state.history.filter(s => s.timestamp);
-  if (dated.length === 0) {
-    container.innerHTML = `<div class="empty-state">Your weekly sessions will appear here after your next workout.</div>`;
-    return;
-  }
-  dated.forEach(s => {
-    const week = weeks.find(w => w.start === weekStart(s.timestamp).getTime());
-    if (week) week.count++;
+  state.history.forEach(entry => {
+    const ts = entry.timestamp || Date.now();
+    const ws = weekStart(ts);
+    const found = weeks.find(w => w.start === ws);
+    if (found) found.count++;
   });
 
-  const max = Math.max(...weeks.map(w => w.count), 1);
-  const w = 320, h = 160, pad = 24, gap = 6;
-  const barW = (w - pad * 2 - gap * (weeks.length - 1)) / weeks.length;
-  const bars = weeks.map((wk, i) => {
-    const bh = wk.count ? Math.max(4, (wk.count / max) * (h - pad * 2 - 14)) : 0;
-    const x = pad + i * (barW + gap);
-    const y = h - pad - bh;
-    return `${wk.count ? `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" style="fill:var(--accent)"></rect>` : ""}
-      <text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="10" style="fill:#ccc">${wk.count}</text>
-      <text x="${x + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="8" style="fill:#888">${wk.label}</text>`;
-  }).join("");
+  const maxCount = Math.max(...weeks.map(w => w.count), 1);
 
   container.innerHTML = `
-    <span class="eyebrow">PROGRESS</span>
-    <h3>Sessions per week</h3>
-    <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Sessions per week">${bars}</svg>
-    <small class="muted">Last 8 weeks, starting Monday. Your current week is the last bar.</small>`;
+    <div class="progress-chart-container">
+      ${weeks.map(w => {
+        const heightPct = w.count > 0 ? Math.max((w.count / maxCount) * 85, 18) : 5;
+        return `
+          <div class="chart-bar-col">
+            <b>${w.count}</b>
+            <div class="chart-bar ${w.count > 0 ? 'has-data' : ''}" style="height: ${heightPct}%;"></div>
+            <span>${w.label}</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+    <p class="muted" style="margin: 12px 0 0; font-size: 11px;">Last 8 weeks, starting Monday. Your current week is the last bar.</p>
+  `;
 }
 
-// --- PROGRAM & EXERCISE MANAGEMENT ---
-let currentDayIndexForEdit = null;
-let currentExIndexForEdit = null; // null = adding a new exercise
-let activeSessionDayIndex = 0;
-let timerSeconds = 90;
-let timerInterval = null;
-let restDuration = 90; // chosen rest length, kept when the timer is reset
-let audioCtx = null;
-
-document.getElementById("theme-toggle").addEventListener("click", () => {
-  const next = document.body.classList.contains("light-theme") ? "dark" : "light";
-  try { localStorage.setItem("forge_theme", next); } catch (e) { /* private mode */ }
-  applyTheme(next);
-});
-
-applyTheme((() => { try { return localStorage.getItem("forge_theme"); } catch (e) { return null; } })());
-
-document.getElementById("clear-history").addEventListener("click", () => {
-  if (state.history.length === 0) {
-    showToast("History is already empty.");
-    return;
-  }
-  if (!confirm("Delete all workout history? This cannot be undone.")) return;
-  state.history = [];
-  state.streak = 0;
-  state.lastWorkoutDate = null;
-  saveState();
-  renderAll();
-  showToast("History deleted.");
-});
+// --- DAY & EXERCISE EDITOR ---
+let editingDayIndex = null;
+let editingExerciseIndex = null;
 
 document.getElementById("add-day").addEventListener("click", () => {
-  const dayCode = prompt("Day of the week (ex: MON, TUE, THU...):", "SAT");
+  const dayCode = prompt("Day abbreviation (e.g., MON, TUE, SAT):", "SAT");
   if (!dayCode) return;
-  const title = prompt("Workout name (ex: Full Body, Cardio...):", "New Workout");
+  const title = prompt("Workout focus (e.g., Full Body, Cardio & Core):", "Full Body");
   if (!title) return;
 
   state.program.push({
-    id: "day-" + Date.now(),
-    day: dayCode.toUpperCase().slice(0, 3),
-    title: title,
+    id: `day-${Date.now()}`,
+    day: dayCode.trim().toUpperCase().slice(0, 4),
+    title: title.trim(),
     exercises: []
   });
-
   saveState();
   renderAll();
-  showToast("Day added to program!");
+  showToast("New day added!");
 });
 
 window.deleteDay = function(dayIndex) {
-  if (confirm("Delete this training day?")) {
-    state.program.splice(dayIndex, 1);
-    saveState();
-    renderAll();
-    showToast("Day deleted");
-  }
+  if (!confirm("Delete this training day?")) return;
+  state.program.splice(dayIndex, 1);
+  saveState();
+  renderAll();
+  showToast("Day deleted.");
 };
 
 window.deleteExercise = function(dayIndex, exIndex) {
   state.program[dayIndex].exercises.splice(exIndex, 1);
   saveState();
   renderAll();
-  showToast("Exercise deleted");
+  showToast("Exercise removed.");
 };
 
 window.openEditModal = function(dayIndex) {
-  currentDayIndexForEdit = dayIndex;
-  currentExIndexForEdit = null;
+  editingDayIndex = dayIndex;
+  editingExerciseIndex = null;
   document.getElementById("edit-title").textContent = "Add an Exercise";
   document.getElementById("exercise-preset").value = "";
   document.getElementById("exercise-name").value = "";
-  document.getElementById("exercise-sets").value = "3";
+  document.getElementById("exercise-sets").value = 3;
   document.getElementById("exercise-reps").value = "10-12";
-  document.getElementById("exercise-weight").value = "0";
+  document.getElementById("exercise-weight").value = 0;
   document.getElementById("exercise-purpose").value = "";
   document.getElementById("exercise-image").value = "";
   document.getElementById("exercise-video").value = "";
@@ -736,122 +718,134 @@ window.openEditModal = function(dayIndex) {
 };
 
 window.openExerciseEditor = function(dayIndex, exIndex) {
-  openEditModal(dayIndex);
-  currentExIndexForEdit = exIndex;
+  editingDayIndex = dayIndex;
+  editingExerciseIndex = exIndex;
   const ex = state.program[dayIndex].exercises[exIndex];
   document.getElementById("edit-title").textContent = "Edit Exercise";
-  const fields = ["name", "sets", "reps", "weight", "purpose", "image", "video"];
-  fields.forEach(f => {
-    document.getElementById(`exercise-${f}`).value = ex[f] ?? "";
-  });
+  document.getElementById("exercise-preset").value = exerciseLibrary[ex.name] ? ex.name : "";
+  document.getElementById("exercise-name").value = ex.name;
+  document.getElementById("exercise-sets").value = ex.sets;
+  document.getElementById("exercise-reps").value = ex.reps;
+  document.getElementById("exercise-weight").value = ex.weight;
+  document.getElementById("exercise-purpose").value = ex.purpose || "";
+  document.getElementById("exercise-image").value = ex.image || "";
+  document.getElementById("exercise-video").value = ex.video || "";
+  document.getElementById("edit-modal").classList.add("show");
 };
 
 document.getElementById("save-exercise").addEventListener("click", () => {
-  if (currentDayIndexForEdit === null) return;
-
   const name = document.getElementById("exercise-name").value.trim();
-  const sets = parseInt(document.getElementById("exercise-sets").value) || 3;
-  const reps = document.getElementById("exercise-reps").value.trim() || "10";
-  const weight = parseFloat(document.getElementById("exercise-weight").value) || 0;
-  const purpose = document.getElementById("exercise-purpose").value.trim();
-  const image = document.getElementById("exercise-image").value.trim();
-  const video = document.getElementById("exercise-video").value.trim();
+  if (!name) return alert("Please enter an exercise name.");
 
-  if (!name) {
-    alert("Please enter or select an exercise name.");
-    return;
-  }
-
-  const preset = exerciseLibrary[name] || {};
-  const exercise = {
+  const exerciseData = {
     name,
-    sets,
-    reps,
-    weight,
-    purpose: purpose || preset.purpose || "Builds overall muscular strength and stability.",
-    image: image || preset.image || "",
-    video: video || preset.video || ""
+    sets: parseInt(document.getElementById("exercise-sets").value, 10) || 3,
+    reps: document.getElementById("exercise-reps").value.trim() || "10",
+    weight: parseFloat(document.getElementById("exercise-weight").value) || 0,
+    purpose: document.getElementById("exercise-purpose").value.trim(),
+    image: document.getElementById("exercise-image").value.trim(),
+    video: document.getElementById("exercise-video").value.trim()
   };
 
-  const list = state.program[currentDayIndexForEdit].exercises;
-  const isEdit = currentExIndexForEdit !== null;
-  if (isEdit) {
-    list[currentExIndexForEdit] = { ...list[currentExIndexForEdit], ...exercise };
+  if (editingExerciseIndex !== null) {
+    state.program[editingDayIndex].exercises[editingExerciseIndex] = exerciseData;
+    showToast("Exercise updated!");
   } else {
-    list.push(exercise);
+    state.program[editingDayIndex].exercises.push(exerciseData);
+    showToast("Exercise added!");
   }
 
   saveState();
   renderAll();
   document.getElementById("edit-modal").classList.remove("show");
-  showToast(isEdit ? "Exercise updated!" : "Exercise added!");
 });
 
-document.querySelectorAll("[data-close]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("show"));
-    stopTimer();
-  });
-});
+// --- WORKOUT SESSION & DAY CHOOSER ---
+let activeSessionDayIndex = null;
 
-// --- WORKOUT SESSION & TIMER ---
-// --- DAY CHOOSER (New Workout) ---
-window.openDayChooser = function() {
+function openDayChooser() {
   if (state.program.length === 0) {
-    showToast("Add a day to your program first.");
+    showToast("Add a workout day in 'My Program' first!");
     switchView("workout");
     return;
   }
-  if (state.program.length === 1) {
-    openSessionModal(0);
-    return;
-  }
-  const container = document.getElementById("day-choices");
-  container.innerHTML = "";
-  state.program.forEach((day, index) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "outline-btn full-btn";
-    btn.style.marginBottom = "10px";
-    btn.textContent = `${day.day} — ${day.title} (${day.exercises.length} exercises)`;
-    btn.addEventListener("click", () => {
-      document.getElementById("day-modal").classList.remove("show");
-      openSessionModal(index);
-    });
-    container.appendChild(btn);
-  });
+  const choices = document.getElementById("day-choices");
+  choices.innerHTML = state.program.map((day, idx) => `
+    <button type="button" class="outline-btn" onclick="openSessionModal(${idx})">
+      ${day.day} — ${day.title} (${day.exercises.length} exercises)
+    </button>
+  `).join("");
   document.getElementById("day-modal").classList.add("show");
-};
+}
 
-document.getElementById("hero-start").addEventListener("click", openDayChooser);
 document.getElementById("start-workout").addEventListener("click", openDayChooser);
+document.getElementById("hero-start").addEventListener("click", openDayChooser);
 
 window.openSessionModal = function(dayIndex) {
+  document.getElementById("day-modal").classList.remove("show");
   activeSessionDayIndex = dayIndex;
   const day = state.program[dayIndex];
-  if (!day) return;
 
-  document.getElementById("session-title").textContent = `${day.day} — ${day.title}`;
-  const exercisesContainer = document.getElementById("session-exercises");
-
-  if (day.exercises.length === 0) {
-    exercisesContainer.innerHTML = `<div class="empty-state">No exercises in this workout. Add some in My Program first!</div>`;
-  } else {
-    exercisesContainer.innerHTML = day.exercises.map((ex, i) => `
-      <div class="session-exercise">
-        <input type="checkbox" id="sess-ex-${i}" data-index="${i}">
-        <div>
-          <strong>${ex.name}</strong>
-          <small>${ex.sets} sets × ${ex.reps} reps • ${ex.weight} kg</small>
-        </div>
-        <button type="button" class="info-btn" onclick="openExerciseGuide(${dayIndex}, ${i})">Guide</button>
+  document.getElementById("session-title").textContent = `${day.day}: ${day.title}`;
+  const container = document.getElementById("session-exercises");
+  container.innerHTML = day.exercises.map((ex, idx) => `
+    <div class="session-exercise">
+      <input type="checkbox" id="ex-check-${idx}" checked>
+      <div>
+        <strong>${ex.name}</strong>
+        <small>${ex.sets} sets × ${ex.reps} reps • ${ex.weight} kg</small>
       </div>
-    `).join("");
-  }
+      <button type="button" class="info-btn" onclick="openExerciseGuide(${dayIndex}, ${idx})">Guide</button>
+    </div>
+  `).join("");
 
   document.getElementById("session-modal").classList.add("show");
-  resetTimer();
 };
+
+document.getElementById("finish-session").addEventListener("click", () => {
+  if (activeSessionDayIndex === null) return;
+  const day = state.program[activeSessionDayIndex];
+  let completedCount = 0;
+  let sessionVolume = 0;
+
+  day.exercises.forEach((ex, idx) => {
+    const checkbox = document.getElementById(`ex-check-${idx}`);
+    if (checkbox && checkbox.checked) {
+      completedCount++;
+      const repNum = parseInt(ex.reps, 10) || 10;
+      sessionVolume += (ex.sets || 1) * repNum * (ex.weight || 0);
+    }
+  });
+
+  if (completedCount === 0) {
+    return alert("Check at least one completed exercise before finishing!");
+  }
+
+  const todayStr = new Date().toDateString();
+  if (state.lastWorkoutDate !== todayStr) {
+    const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+    state.streak = (state.lastWorkoutDate === yesterdayStr) ? state.streak + 1 : 1;
+    state.lastWorkoutDate = todayStr;
+  }
+
+  const shortDate = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  state.history.unshift({
+    date: shortDate,
+    timestamp: Date.now(),
+    title: `${day.day}: ${day.title}`,
+    completedExercises: completedCount,
+    volume: sessionVolume
+  });
+
+  saveState();
+  renderAll();
+  document.getElementById("session-modal").classList.remove("show");
+  showToast(`Workout complete! +${sessionVolume} kg volume.`);
+});
+
+// --- REST TIMER ---
+let timerSeconds = 90;
+let timerInterval = null;
 
 function updateTimerDisplay() {
   const mins = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
@@ -859,114 +853,62 @@ function updateTimerDisplay() {
   document.getElementById("timer-display").textContent = `${mins}:${secs}`;
 }
 
-// Plays a short beep and a vibration when the rest ends
-function playRestEndSignal() {
-  try {
-    if (audioCtx) {
-      [0, 0.35, 0.7].forEach(delay => {
-        const t0 = audioCtx.currentTime + delay;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.frequency.value = 880;
-        gain.gain.setValueAtTime(0.3, t0);
-        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
-        osc.connect(gain).connect(audioCtx.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.25);
-      });
-    }
-  } catch (e) { /* sound is optional */ }
-  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
-}
-
-function startTimer() {
-  if (timerInterval) return;
-  // Create the audio context from a user tap, so phones allow sound later
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (Ctx && !audioCtx) audioCtx = new Ctx();
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-  } catch (e) { /* sound is optional */ }
-  document.getElementById("timer-toggle").textContent = "Pause";
-  timerInterval = setInterval(() => {
-    if (timerSeconds > 0) {
-      timerSeconds--;
-      updateTimerDisplay();
-    } else {
-      stopTimer();
-      playRestEndSignal();
-      showToast("Rest time is up! Get back to work!");
-    }
-  }, 1000);
-}
-
-function stopTimer() {
-  clearInterval(timerInterval);
-  timerInterval = null;
-  document.getElementById("timer-toggle").textContent = "Start";
-}
-
-function resetTimer() {
-  stopTimer();
-  timerSeconds = restDuration;
+document.getElementById("timer-minus").addEventListener("click", () => {
+  timerSeconds = Math.max(10, timerSeconds - 30);
   updateTimerDisplay();
-}
-
-document.getElementById("timer-toggle").addEventListener("click", () => timerInterval ? stopTimer() : startTimer());
-// Change the rest length (30 s to 5 min); the countdown follows it when stopped
-function adjustRest(delta) {
-  restDuration = Math.min(300, Math.max(30, restDuration + delta));
-  if (!timerInterval) timerSeconds = restDuration;
-  updateTimerDisplay();
-}
-document.getElementById("timer-minus").addEventListener("click", () => adjustRest(-30));
-document.getElementById("timer-plus").addEventListener("click", () => adjustRest(30));
-document.getElementById("timer-reset").addEventListener("click", resetTimer);
-
-document.getElementById("finish-session").addEventListener("click", () => {
-  const day = state.program[activeSessionDayIndex];
-  if (!day) return;
-
-  // Only count the exercises that are checked
-  const done = [...document.querySelectorAll("#session-exercises input:checked")]
-    .map(c => day.exercises[c.dataset.index]);
-  if (!done.length) {
-    showToast("Check at least one exercise first.");
-    return;
-  }
-
-  let sessionVolume = 0;
-  done.forEach(ex => {
-    const avgReps = parseInt(ex.reps) || 10;
-    sessionVolume += (ex.sets * avgReps * ex.weight);
-  });
-
-  const todayStr = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const todayDateKey = new Date().toDateString();
-  if (state.lastWorkoutDate !== todayDateKey) {
-    // Streak restarts after more than 3 days without training
-    const gap = state.lastWorkoutDate
-      ? Math.round((new Date(todayDateKey) - new Date(state.lastWorkoutDate)) / 86400000)
-      : Infinity;
-    state.streak = gap <= 3 ? state.streak + 1 : 1;
-    state.lastWorkoutDate = todayDateKey;
-  }
-
-  state.history.unshift({
-    date: todayStr,
-    title: `${day.day}: ${day.title}`,
-    completedExercises: done.length,
-    volume: sessionVolume,
-    timestamp: Date.now()
-  });
-
-  saveState();
-  renderAll();
-  document.getElementById("session-modal").classList.remove("show");
-  stopTimer();
-  showToast("Workout completed & saved!");
 });
 
-// Initialize
+document.getElementById("timer-plus").addEventListener("click", () => {
+  timerSeconds += 30;
+  updateTimerDisplay();
+});
+
+document.getElementById("timer-toggle").addEventListener("click", (e) => {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    e.target.textContent = "Start";
+  } else {
+    e.target.textContent = "Pause";
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        updateTimerDisplay();
+      } else {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        e.target.textContent = "Start";
+        showToast("Rest time is over!");
+      }
+    }, 1000);
+  }
+});
+
+document.getElementById("timer-reset").addEventListener("click", () => {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timerSeconds = 90;
+  document.getElementById("timer-toggle").textContent = "Start";
+  updateTimerDisplay();
+});
+
+// --- CLEAR HISTORY & MODAL CLOSERS ---
+document.getElementById("clear-history").addEventListener("click", () => {
+  if (!confirm("Are you sure you want to delete all workout history?")) return;
+  state.history = [];
+  state.streak = 0;
+  state.lastWorkoutDate = null;
+  saveState();
+  renderAll();
+  showToast("History cleared.");
+});
+
+document.querySelectorAll("[data-close]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    btn.closest(".modal-backdrop").classList.remove("show");
+  });
+});
+
+// --- INIT ---
 populateExerciseSelect();
 updateAuthUI();
