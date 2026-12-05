@@ -187,7 +187,7 @@ let syncTimer = null;
 
 function syncToCloud() {
   const hash = localStorage.getItem("forge_auth_hash");
-  if (!currentUser || !hash) return;
+  if (!currentUser || !hash || hash === "guest") return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     fetch(GOOGLE_SCRIPT_URL, {
@@ -199,7 +199,7 @@ function syncToCloud() {
 
 async function loadFromCloud() {
   const hash = localStorage.getItem("forge_auth_hash");
-  if (!currentUser || !hash) return;
+  if (!currentUser || !hash || hash === "guest") return;
   try {
     const response = await fetch(GOOGLE_SCRIPT_URL, {
       method: "POST",
@@ -230,7 +230,7 @@ function showToast(message) {
   setTimeout(() => toast.classList.remove("show"), 3000);
 }
 
-// --- AUTHENTICATION LOGIC ---
+// --- AUTHENTICATION LOGIC (CLOUD + LOCAL FALLBACK) ---
 const authScreen = document.getElementById("auth-screen");
 const appShell = document.getElementById("app-shell");
 const tabLogin = document.getElementById("tab-login");
@@ -238,6 +238,16 @@ const tabSignup = document.getElementById("tab-signup");
 const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
 const authError = document.getElementById("auth-error");
+
+function getLocalAccounts() {
+  return JSON.parse(localStorage.getItem("forge_local_accounts")) || {};
+}
+
+function saveLocalAccount(email, name, passwordHash) {
+  const accounts = getLocalAccounts();
+  accounts[email] = { name, email, passwordHash };
+  localStorage.setItem("forge_local_accounts", JSON.stringify(accounts));
+}
 
 function updateAuthUI() {
   if (currentUser) {
@@ -271,6 +281,16 @@ tabSignup.addEventListener("click", () => {
   authError.textContent = "";
 });
 
+// Guest / Local Mode Login
+document.getElementById("guest-login-btn").addEventListener("click", () => {
+  currentUser = { name: "Aziz", email: "local@forge.app" };
+  localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+  localStorage.setItem("forge_auth_hash", "guest");
+  updateAuthUI();
+  showToast("Entered Local Mode!");
+});
+
+// Handle Sign Up (Saves to Cloud AND Local Backup)
 signupForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -283,8 +303,10 @@ signupForm.addEventListener("submit", async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = "Creating account...";
 
+  const passwordHash = await hashPassword(password);
+  saveLocalAccount(email, name, passwordHash);
+
   try {
-    const passwordHash = await hashPassword(password);
     const response = await fetch(GOOGLE_SCRIPT_URL, {
       method: "POST",
       body: JSON.stringify({ action: "signup", name, email, passwordHash })
@@ -301,13 +323,19 @@ signupForm.addEventListener("submit", async (e) => {
       authError.textContent = result.message || "Sign up failed.";
     }
   } catch (err) {
-    authError.textContent = "Connection error. Check network or script permissions.";
+    // Offline fallback: log in using the saved local account
+    currentUser = { name, email };
+    localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+    localStorage.setItem("forge_auth_hash", passwordHash);
+    updateAuthUI();
+    showToast(`Account created offline, ${name}!`);
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Create Account";
   }
 });
 
+// Handle Login (Checks Cloud first, falls back to Local Account if offline)
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -319,8 +347,10 @@ loginForm.addEventListener("submit", async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = "Logging in...";
 
+  const passwordHash = await hashPassword(password);
+  const localAccounts = getLocalAccounts();
+
   try {
-    const passwordHash = await hashPassword(password);
     const response = await fetch(GOOGLE_SCRIPT_URL, {
       method: "POST",
       body: JSON.stringify({ action: "login", email, passwordHash })
@@ -328,16 +358,31 @@ loginForm.addEventListener("submit", async (e) => {
     const result = await response.json();
 
     if (result.status === "success") {
+      saveLocalAccount(result.email, result.name, passwordHash);
       currentUser = { name: result.name, email: result.email };
       localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
       localStorage.setItem("forge_auth_hash", passwordHash);
       updateAuthUI();
       showToast(`Welcome back, ${result.name}!`);
+    } else if (localAccounts[email] && localAccounts[email].passwordHash === passwordHash) {
+      currentUser = { name: localAccounts[email].name, email };
+      localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+      localStorage.setItem("forge_auth_hash", passwordHash);
+      updateAuthUI();
+      showToast(`Welcome back, ${currentUser.name}!`);
     } else {
       authError.textContent = result.message || "Invalid email or password.";
     }
   } catch (err) {
-    authError.textContent = "Connection error. Check network or script permissions.";
+    if (localAccounts[email] && localAccounts[email].passwordHash === passwordHash) {
+      currentUser = { name: localAccounts[email].name, email };
+      localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+      localStorage.setItem("forge_auth_hash", passwordHash);
+      updateAuthUI();
+      showToast(`Logged in offline, ${currentUser.name}!`);
+    } else {
+      authError.textContent = "Cannot reach server. Try 'Continue in Local Mode' or check your password.";
+    }
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Log In";
