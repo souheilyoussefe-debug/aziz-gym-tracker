@@ -59,13 +59,13 @@
     <aside class="sidebar">
       <div class="sidebar-top-row">
         <a class="brand" href="#"><span class="brand-mark">F</span><span>FORGE<span class="brand-sub">TRAINING CLUB</span></span></a>
-        <button class="outline-btn mobile-theme-btn" id="theme-toggle-mobile" title="Switch Theme">☀️</button>
+        <button type="button" class="outline-btn mobile-theme-btn" id="theme-toggle-mobile" title="Switch Theme">☀️</button>
       </div>
       <div class="side-label">MENU</div>
       <nav>
-        <button class="nav-link active" data-view="dashboard"><span>▦</span> Dashboard</button>
-        <button class="nav-link" data-view="workout"><span>◈</span> My Program</button>
-        <button class="nav-link" data-view="history"><span>◷</span> History</button>
+        <button type="button" class="nav-link active" data-view="dashboard"><span>▦</span> Dashboard</button>
+        <button type="button" class="nav-link" data-view="workout"><span>◈</span> My Program</button>
+        <button type="button" class="nav-link" data-view="history"><span>◷</span> History</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="mini-profile">
@@ -75,9 +75,8 @@
             <small id="user-display-email">Personal Mode</small>
           </div>
         </div>
-        <!-- MOVED THEME BUTTON HERE -->
-        <button class="outline-btn full-btn" id="theme-toggle" style="margin-top: 14px; padding: 8px;">Light mode</button>
-        <button class="outline-btn full-btn" id="logout-btn" style="margin-top: 8px; padding: 8px;">Log Out</button>
+        <button type="button" class="outline-btn full-btn" id="theme-toggle" style="margin-top: 14px; padding: 8px;">Light mode</button>
+        <button type="button" class="outline-btn full-btn" id="logout-btn" style="margin-top: 8px; padding: 8px;">Log Out</button>
         <p class="side-note">YOUR GOALS. YOUR PACE.</p>
       </div>
     </aside>
@@ -85,13 +84,13 @@
     <main class="main">
       <header class="topbar">
         <div><div class="eyebrow" id="today-label">YOUR FITNESS SPACE</div><h1 id="page-title">Dashboard</h1></div>
-        <button class="primary-btn" id="start-workout">＋ New Workout</button>
+        <button type="button" class="primary-btn" id="start-workout">＋ New Workout</button>
       </header>
 
       <section class="view active" id="dashboard-view">
         <div id="inactivity-reminder" class="reminder-box" style="display:none"></div>
         <div class="hero">
-          <div class="hero-copy"><span class="pill"><i></i> STAY CONSISTENT</span><h2>Every workout<br>makes you stronger.</h2><p>Build your habits, track your performance, and move forward at your own pace.</p><button class="light-btn" id="hero-start">Start Workout <b>↗</b></button></div>
+          <div class="hero-copy"><span class="pill"><i></i> STAY CONSISTENT</span><h2>Every workout<br>makes you stronger.</h2><p>Build your habits, track your performance, and move forward at your own pace.</p><button type="button" class="light-btn" id="hero-start">Start Workout <b>↗</b></button></div>
           <div class="hero-art"><div class="hero-ring"></div><div class="hero-number">01<span> / DAY</span></div><div class="hero-caption">FOCUS<br><b>PROGRESSION</b></div></div>
         </div>
         <div class="section-heading"><div><span class="eyebrow">OVERVIEW</span><h3>Your Progress</h3></div><span class="muted">Your personal statistics</span></div>
@@ -101,18 +100,54 @@
           <article class="stat-card"><div class="stat-top"><span>CURRENT STREAK</span><span class="stat-icon">✦</span></div><strong id="stat-streak">0 <em>days</em></strong><small>Keep the rhythm</small></article>
         </div>
         <div class="dashboard-bottom">
-          <section class="panel"><div class="panel-heading"><div><span class="eyebrow">UPCOMING</span><h3>Weekly Schedule</h3></div><button class="text-btn" data-goto="workout">View all ↗</button></div><div id="week-preview" class="week-list"></div></section>
+          <section class="panel"><div class="panel-heading"><div><span class="eyebrow">UPCOMING</span><h3>Weekly Schedule</h3></div><button type="button" class="text-btn" data-goto="workout">View all ↗</button></div><div id="week-preview" class="week-list"></div></section>
           <section class="panel quote-panel"><span class="eyebrow">DAILY REMINDER</span><div class="quote-mark">“</div><h3>Consistency<br>beats occasional<br>intensity.</h3><p>One step at a time. Respect your rest and listen to your body.</p><div class="quote-line"></div></section>
         </div>
       </section>
 
       <section class="view" id="workout-view">
-        <div class="section-heading"><div><span class="eyebrow">ORGANIZATION</span><h3>Weekly Program</h3></div><button class="outline-btn" id="add-day">＋ Add a Day</button></div>
+        <div class="section-heading">
+          <div><span class="eyebrow">ORGANIZATION</span><h3>Weekly Program</h3></div>
+          <button type="button" class="outline-btn" id="add-day">＋ Add a Day</button>
+        </div>
+
+        <!-- PROGRAM CALCULATOR (HEIGHT & WEIGHT) -->
+        <section class="panel calc-panel" style="margin-bottom: 18px;">
+          <div class="panel-heading" style="margin-bottom: 12px;">
+            <div>
+              <span class="eyebrow">SMART GENERATOR</span>
+              <h3>Program Calculator (Height & Weight)</h3>
+            </div>
+          </div>
+
+          <div class="calc-grid">
+            <label>Height (cm)
+              <input type="number" id="calc-height" min="100" max="250" placeholder="Ex. 178">
+            </label>
+            <label>Weight (kg)
+              <input type="number" id="calc-weight" min="30" max="300" placeholder="Ex. 74">
+            </label>
+            <label>Goal
+              <select id="calc-goal">
+                <option value="auto">Auto (Based on BMI)</option>
+                <option value="bulk">Muscle Gain (Bulk)</option>
+                <option value="recomp">Lean & Strength</option>
+                <option value="cut">Fat Loss & Conditioning</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="calc-actions">
+            <button type="button" class="primary-btn" id="generate-program-btn">Calculate & Generate Program</button>
+            <div id="calc-result" class="calc-result muted">Enter your height and weight to calculate BMI and adapt your routine.</div>
+          </div>
+        </section>
+
         <div id="program-days" class="program-grid"></div>
       </section>
 
       <section class="view" id="history-view">
-        <div class="section-heading"><div><span class="eyebrow">YOUR EFFORTS</span><h3>Workout History</h3></div><button class="outline-btn" id="clear-history">Clear History</button></div>
+        <div class="section-heading"><div><span class="eyebrow">YOUR EFFORTS</span><h3>Workout History</h3></div><button type="button" class="outline-btn" id="clear-history">Clear History</button></div>
         <section class="panel" style="margin-bottom: 14px;"><div id="progress-chart"></div></section>
         <div class="panel"><div id="history-list" class="history-list"></div></div>
       </section>
@@ -122,19 +157,19 @@
   <!-- ACTIVE WORKOUT SESSION MODAL -->
   <div class="modal-backdrop" id="session-modal">
     <div class="modal session-modal">
-      <button class="close-btn" data-close>×</button>
+      <button type="button" class="close-btn" data-close>×</button>
       <span class="eyebrow">WORKOUT MODE</span><h2 id="session-title">Your Workout</h2>
       <p class="muted" id="session-subtitle">Check off the exercises as you go, or tap Guide for form & tips.</p>
       <div id="session-exercises" class="session-exercises"></div>
-      <div class="timer-box"><div><span class="eyebrow">REST TIMER</span><strong id="timer-display">01:30</strong></div><div class="timer-controls"><button class="outline-btn" id="timer-minus">−30s</button><button class="outline-btn" id="timer-plus">+30s</button><button class="primary-btn" id="timer-toggle">Start</button><button class="outline-btn" id="timer-reset">Reset</button></div></div>
-      <button class="primary-btn full-btn" id="finish-session">Finish Workout</button>
+      <div class="timer-box"><div><span class="eyebrow">REST TIMER</span><strong id="timer-display">01:30</strong></div><div class="timer-controls"><button type="button" class="outline-btn" id="timer-minus">−30s</button><button type="button" class="outline-btn" id="timer-plus">+30s</button><button type="button" class="primary-btn" id="timer-toggle">Start</button><button type="button" class="outline-btn" id="timer-reset">Reset</button></div></div>
+      <button type="button" class="primary-btn full-btn" id="finish-session">Finish Workout</button>
     </div>
   </div>
 
   <!-- ADD / EDIT EXERCISE MODAL -->
   <div class="modal-backdrop" id="edit-modal">
     <div class="modal">
-      <button class="close-btn" data-close>×</button>
+      <button type="button" class="close-btn" data-close>×</button>
       <span class="eyebrow">CUSTOMIZATION</span>
       <h2 id="edit-title">Add an Exercise</h2>
       
@@ -153,14 +188,14 @@
       <label>Purpose & Target Muscles<input id="exercise-purpose" placeholder="Ex. Builds upper chest & front delts"></label>
       <label>Photo URL (optional)<input id="exercise-image" placeholder="https://..."></label>
       <label>YouTube Video Link (optional)<input id="exercise-video" placeholder="https://www.youtube.com/watch?v=..."></label>
-      <button class="primary-btn full-btn" id="save-exercise">Save</button>
+      <button type="button" class="primary-btn full-btn" id="save-exercise">Save</button>
     </div>
   </div>
 
   <!-- EXERCISE GUIDE MODAL -->
   <div class="modal-backdrop" id="guide-modal">
     <div class="modal">
-      <button class="close-btn" data-close-guide>×</button>
+      <button type="button" class="close-btn" data-close-guide>×</button>
       <span class="eyebrow">EXERCISE GUIDE</span>
       <h2 id="guide-title">Exercise Name</h2>
 
@@ -185,7 +220,7 @@
   <!-- DAY CHOOSER MODAL (New Workout) -->
   <div class="modal-backdrop" id="day-modal">
     <div class="modal">
-      <button class="close-btn" data-close>×</button>
+      <button type="button" class="close-btn" data-close>×</button>
       <span class="eyebrow">NEW WORKOUT</span>
       <h2>Choose your session</h2>
       <div id="day-choices"></div>
