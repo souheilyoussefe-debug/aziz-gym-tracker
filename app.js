@@ -281,16 +281,17 @@ tabSignup.addEventListener("click", () => {
   authError.textContent = "";
 });
 
-// Guest / Local Mode Login
-document.getElementById("guest-login-btn").addEventListener("click", () => {
-  currentUser = { name: "Aziz", email: "local@forge.app" };
-  localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
-  localStorage.setItem("forge_auth_hash", "guest");
-  updateAuthUI();
-  showToast("Entered Local Mode!");
-});
+const guestLoginBtn = document.getElementById("guest-login-btn");
+if (guestLoginBtn) {
+  guestLoginBtn.addEventListener("click", () => {
+    currentUser = { name: "Aziz", email: "local@forge.app" };
+    localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
+    localStorage.setItem("forge_auth_hash", "guest");
+    updateAuthUI();
+    showToast("Entered Local Mode!");
+  });
+}
 
-// Handle Sign Up (Saves to Cloud AND Local Backup)
 signupForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -323,7 +324,6 @@ signupForm.addEventListener("submit", async (e) => {
       authError.textContent = result.message || "Sign up failed.";
     }
   } catch (err) {
-    // Offline fallback: log in using the saved local account
     currentUser = { name, email };
     localStorage.setItem("forge_current_user", JSON.stringify(currentUser));
     localStorage.setItem("forge_auth_hash", passwordHash);
@@ -335,7 +335,6 @@ signupForm.addEventListener("submit", async (e) => {
   }
 });
 
-// Handle Login (Checks Cloud first, falls back to Local Account if offline)
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   authError.textContent = "";
@@ -389,13 +388,19 @@ loginForm.addEventListener("submit", async (e) => {
   }
 });
 
-document.getElementById("logout-btn").addEventListener("click", () => {
+function handleLogout() {
   localStorage.removeItem("forge_current_user");
   localStorage.removeItem("forge_auth_hash");
   currentUser = null;
   updateAuthUI();
   showToast("Logged out safely.");
-});
+}
+
+const logoutBtn = document.getElementById("logout-btn");
+if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
+
+const mobileLogoutBtn = document.getElementById("mobile-logout-btn");
+if (mobileLogoutBtn) mobileLogoutBtn.addEventListener("click", handleLogout);
 
 // --- POPULATE PRESET EXERCISE DROPDOWN ---
 function populateExerciseSelect() {
@@ -456,7 +461,7 @@ function switchView(viewName) {
 
   const targetView = document.getElementById(`${viewName}-view`);
   if (targetView) targetView.classList.add("active");
-  
+
   const activeBtn = document.querySelector(`.nav-link[data-view="${viewName}"]`);
   if (activeBtn) activeBtn.classList.add("active");
 
@@ -484,7 +489,7 @@ window.openExerciseGuide = function(dayIndex, exIndex) {
   const ex = state.program[dayIndex].exercises[exIndex];
   document.getElementById("guide-title").textContent = ex.name;
   document.getElementById("guide-purpose").textContent = ex.purpose || "Builds strength, control, and muscular endurance.";
-  
+
   const imgEl = document.getElementById("guide-img");
   if (ex.image) {
     imgEl.style.display = "block";
@@ -536,13 +541,13 @@ function renderReminder() {
 function applyTheme(theme) {
   const isLight = theme === "light";
   document.body.classList.toggle("light-theme", isLight);
-  
+
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute("content", isLight ? "#f4f4f1" : "#101114");
 
   const btn = document.getElementById("theme-toggle");
   if (btn) btn.textContent = isLight ? "Dark mode" : "Light mode";
-  
+
   const mobileBtn = document.getElementById("theme-toggle-mobile");
   if (mobileBtn) mobileBtn.textContent = isLight ? "🌙" : "☀️";
 }
